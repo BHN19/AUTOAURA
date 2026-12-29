@@ -1,0 +1,71 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Admin {
+  id           String            @id @default(cuid())
+  username     String            @unique
+  passwordHash String
+  createdAt    DateTime          @default(now())
+  adjustments  StockAdjustment[]
+}
+
+model Category {
+  id        String   @id @default(cuid())
+  seq       Int      @default(autoincrement())
+  name      String
+  nameKey   String   @unique
+  createdAt DateTime @default(now())
+  brands    Brand[]
+
+  @@index([seq])
+}
+
+model Brand {
+  id         String    @id @default(cuid())
+  seq        Int       @default(autoincrement())
+  categoryId String
+  name       String
+  nameKey    String
+  createdAt  DateTime  @default(now())
+  category   Category  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  products   Product[]
+
+  @@unique([categoryId, nameKey])
+  @@index([categoryId, seq])
+}
+
+model Product {
+  id          String            @id @default(cuid())
+  seq         Int               @default(autoincrement())
+  brandId     String
+  name        String
+  nameKey     String
+  quantity    Int               @default(0)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  brand       Brand             @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  adjustments StockAdjustment[]
+
+  @@unique([brandId, nameKey])
+  @@index([brandId, seq])
+}
+
+model StockAdjustment {
+  id          String   @id @default(cuid())
+  productId   String
+  adminId     String?
+  added       Int
+  previousQty Int
+  newQty      Int
+  createdAt   DateTime @default(now())
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  admin       Admin?   @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([productId, createdAt])
+}

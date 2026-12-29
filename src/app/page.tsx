@@ -1,69 +1,87 @@
-import Image from "next/image";
+import { Boxes, Layers, PackageCheck, PackageX } from "lucide-react";
+import { AddNameDialog } from "@/components/add-name-dialog";
+import { Hero } from "@/components/hero";
+import { SelectableGrid } from "@/components/selectable-grid";
+import { SignInLink } from "@/components/sign-in-link";
+import { EmptyState } from "@/components/states";
+import { getSession } from "@/lib/auth";
+import { listCategories } from "@/lib/queries";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  const [categories, session] = await Promise.all([listCategories(), getSession()]);
+
+  const totals = categories.reduce(
+    (sum, c) => ({
+      brands: sum.brands + c.brandCount,
+      units: sum.units + c.units,
+      outOfStock: sum.outOfStock + c.outOfStock,
+    }),
+    { brands: 0, units: 0, outOfStock: 0 },
+  );
+
+  const addRow = (
+    <AddNameDialog
+      buttonLabel="ADD ROW"
+      title="Add category"
+      description="Create a new product category."
+      fieldLabel="Category name"
+      placeholder="e.g. Seat Covers"
+      endpoint="/api/categories"
+      noun="Category"
+    />
+  );
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <>
+      <Hero
+        eyebrow="Inventory overview"
+        title="PRODUCT CATEGORIES"
+        subtitle="Select a category to view its brands and available stock."
+        action={session ? addRow : <SignInLink />}
+        stats={[
+          { label: "Categories", value: categories.length, icon: <Layers /> },
+          { label: "Brands", value: totals.brands, icon: <Boxes /> },
+          { label: "Units in stock", value: totals.units, icon: <PackageCheck />, tone: "success" },
+          {
+            label: "Out of stock",
+            value: totals.outOfStock,
+            icon: <PackageX />,
+            tone: totals.outOfStock > 0 ? "danger" : "default",
+          },
+        ]}
+      />
+
+      {categories.length === 0 ? (
+        <EmptyState
+          title="No categories yet"
+          description={
+            session
+              ? "Add your first product category to get started."
+              : "Categories will appear here once an admin adds them."
+          }
+          action={session ? addRow : undefined}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      ) : (
+        <SelectableGrid
+          isAdmin={Boolean(session)}
+          iconType="category"
+          noun="category"
+          searchPlaceholder="Search categories…"
+          deleteEndpoint="/api/categories"
+          deleteWarning="All brands, products and stock counts inside will be deleted too."
+          items={categories.map((category) => ({
+            id: category.id,
+            name: category.name,
+            href: `/categories/${category.id}`,
+            meta: `${category.brandCount} ${category.brandCount === 1 ? "brand" : "brands"}`,
+            units: category.units,
+            outOfStock: category.outOfStock,
+            productCount: category.productCount,
+          }))}
+        />
+      )}
+    </>
   );
 }
